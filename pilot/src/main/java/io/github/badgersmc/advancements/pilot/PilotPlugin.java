@@ -22,6 +22,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Deliberately excludes the full distribution's bundled trees and reward executors. */
 public final class PilotPlugin extends JavaPlugin implements ProjectionService {
 
+    private static final String STAFF_PRESENCE = "enthusiastaff:hidden_presence";
+
     private UltimateAdvancementAPI api;
     private final Map<String, Tree> trees = new LinkedHashMap<>();
     private DiscordAdvancementAnnouncer discord;
@@ -104,7 +106,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
             throw new IllegalStateException("Public player completion export is disabled");
         return PublicPlayerAchievements.build(requested, id -> {
             Player player = Bukkit.getPlayer(id);
-            if (player == null || trees.isEmpty() || !ready(player)) return null;
+            if (trees.isEmpty() || !isPubliclyPresent(player) || !ready(player)) return null;
             List<String> completed = new java.util.ArrayList<>();
             for (Tree tree : trees.values()) for (Node definition : tree.registration().definitions()) {
                 BaseAdvancement node = tree.nodes().get(definition.key());
@@ -112,6 +114,26 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
             }
             return new PublicPlayerAchievements.Completion(player.getName(), completed);
         }, java.time.Instant.now());
+    }
+
+    /** Match the backend's public presence signal; an uncertain read must not reveal a live session. */
+    @SuppressWarnings("deprecation") // EnthusiaStaff publishes a live, non-persisted Bukkit metadata signal.
+    private static boolean isPubliclyPresent(Player player) {
+        if (player == null || !player.isOnline()) return false;
+        try {
+            var staff = Bukkit.getPluginManager().getPlugin("EnthusiaStaff");
+            if (staff != null && !staff.isEnabled()) return false;
+            boolean staffConfirmedPublic = staff == null;
+            for (var signal : player.getMetadata(STAFF_PRESENCE)) {
+                if (!Boolean.FALSE.equals(signal.value())) return false;
+                if (staff != null && signal.getOwningPlugin() == staff) staffConfirmedPublic = true;
+            }
+            // Respect ordinary vanish as well; it can exist independently of the Staff Mode signal.
+            return staffConfirmedPublic && player.getMetadata("vanished").stream()
+                .allMatch(signal -> Boolean.FALSE.equals(signal.value()));
+        } catch (RuntimeException | LinkageError unavailable) {
+            return false;
+        }
     }
 
     @Override
