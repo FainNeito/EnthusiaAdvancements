@@ -18,8 +18,11 @@ API/runtime and provider acceptance remain distinct from local proof. No server
 change is performed and artifacts are unmerged local test artifacts only.
 
 Local continuation: opt-in public completed labels for requested loaded individual
-players. Offline/unloaded/shared teams stay unknown; no loading, progression,
-reward, redemption or Discord operation is allowed. Catalogue scope and the
+players. Offline/unloaded/shared teams stay unknown. Staff Mode, vanish and unknown visibility
+are omitted the same way as offline. An installed EnthusiaStaff provider must
+confirm public presence; a missing or malformed signal cannot expose a live session.
+No loading, progression, reward, redemption or Discord operation is allowed.
+Catalogue scope and the
 actual pilot maximum (100) support offline exclusion of roots, removed nodes
 and shared teams. website.public-player-completions defaults false. This is
 captured renderer completion, not provider reward entitlement. Existing provider

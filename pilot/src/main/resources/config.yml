@@ -3,7 +3,7 @@
 website:
   # Console-only helper for an isolated local restore. Never enable on production.
   local-catalogue-export: false
-  # Requested loaded individuals only; shared teams and offline players remain unknown.
+  # Requested loaded individuals only; offline, hidden, or shared-team players remain unknown.
   public-player-completions: false
 discord:
   enabled: false
