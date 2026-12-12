@@ -10,8 +10,9 @@ final class LastWatchToastPolicy {
     private LastWatchToastPolicy() {}
 
     static AdvancementFrameType toastFrame(String namespace, String key, AdvancementFrameType actualFrame) {
-        return "holidays".equals(namespace) && "last_watch".equals(key) && actualFrame == AdvancementFrameType.CHALLENGE
-            ? AdvancementFrameType.TASK : actualFrame;
+        boolean customCue = ("holidays".equals(namespace) && "last_watch".equals(key))
+            || CrownCelebration.matches(namespace, key);
+        return customCue && actualFrame == AdvancementFrameType.CHALLENGE ? AdvancementFrameType.TASK : actualFrame;
     }
 
     @FunctionalInterface
