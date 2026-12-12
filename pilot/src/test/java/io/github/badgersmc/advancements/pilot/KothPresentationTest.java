@@ -33,6 +33,22 @@ class KothPresentationTest {
         assertEquals(AdvancementFrameType.GOAL, LastWatchToastPolicy.toastFrame("ekoth", "sovereign_crown", AdvancementFrameType.GOAL));
     }
 
+    @Test void singleReceiptCardsNeverDisplayOrAcceptPartialCredit() {
+        for (String key : new String[] {"honors/first_standard", "honors/first_victor",
+            "honors/blitz_pioneer", "cosmetics/koth_rimefall", "cosmetics/koth_last_light"}) {
+            assertEquals(1, ProjectionChecks.criteria("ekoth", key));
+            assertEquals(0, ProjectionChecks.clientProgress("ekoth", key, 0));
+            assertEquals(0, ProjectionChecks.clientProgress("ekoth", key, 999));
+            assertEquals(1, ProjectionChecks.clientProgress("ekoth", key, 1000));
+            assertEquals(100, ProjectionChecks.criteria("guilds", key));
+            assertEquals(99, ProjectionChecks.clientProgress("guilds", key, 999));
+        }
+        for (String key : new String[] {"first_ascent", "contender", "veteran", "archive/veteran", "sovereign_crown"}) {
+            assertEquals(100, ProjectionChecks.criteria("ekoth", key));
+            assertEquals(37, ProjectionChecks.clientProgress("ekoth", key, 370));
+        }
+    }
+
     private Player session(UUID id) {
         var p = mock(Player.class);
         when(p.getUniqueId()).thenReturn(id);

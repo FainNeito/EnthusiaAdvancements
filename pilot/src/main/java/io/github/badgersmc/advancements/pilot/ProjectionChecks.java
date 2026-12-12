@@ -36,6 +36,18 @@ final class ProjectionChecks {
         return Map.copyOf(checked);
     }
 
+    // The two new KOTH branches represent single receipts, not percentages.
+    // Keep the existing 100-criterion contract for every legacy milestone and owner.
+    static int criteria(String namespace, String key) {
+        return "ekoth".equals(namespace) &&
+            (key.startsWith("honors/") || key.startsWith("cosmetics/")) ? 1 : 100;
+    }
+
+    static int clientProgress(String namespace, String key, int verifiedValue) {
+        int percent = clientProgress(verifiedValue);
+        return criteria(namespace, key) == 1 ? percent / 100 : percent;
+    }
+
     static int clientProgress(int verifiedValue) {
         if (verifiedValue < 0 || verifiedValue > 1000) {
             throw new IllegalArgumentException("Invalid progress");

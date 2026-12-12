@@ -6,6 +6,10 @@ provider, open a quest, issue an item, grant a cosmetic, or authorize a release.
 * Only the `ekoth` root is titled **King of the Hill**. It links the player to the
   existing `/koth` menu and `/koth claims`. All other roots retain their previous
   title, copy and owner checks. Existing pilot.7 method signatures are unchanged.
+* The new `ekoth:honors/` and `ekoth:cosmetics/` branches use **one**
+  criterion each. A full 1000 is required: an incomplete value does not
+  fill the card. Existing challenge IDs, archived tiers and other namespaces
+  keep the 100-criterion scale. No data conversion or reset is required.
 * EnthusiaKOTH remains the authority. The ordinary projection stays silent on
   join, restart, reconciliation and per-player progress updates. Shared UAA teams
   are still ineligible for personal projections.

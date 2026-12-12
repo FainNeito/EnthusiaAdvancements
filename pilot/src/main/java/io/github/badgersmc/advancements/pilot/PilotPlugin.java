@@ -241,7 +241,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         RootAdvancement root = rootAdvancement(tab, namespace, registration.icon());
         Map<String, BaseAdvancement> nodes = new LinkedHashMap<>();
         for (Node definition : registration.definitions()) {
-            nodes.put(definition.key(), createNode(definition, root, nodes));
+            nodes.put(definition.key(), createNode(namespace, definition, root, nodes));
         }
         tab.registerAdvancements(root, new HashSet<>(nodes.values()));
         return new Tree(owner, tab, root, nodes, registration);
@@ -266,6 +266,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
     }
 
     private static BaseAdvancement createNode(
+        String namespace,
         Node definition,
         RootAdvancement root,
         Map<String, BaseAdvancement> nodes
@@ -278,7 +279,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
             definition.key(),
             nodeDisplay(definition),
             parent,
-            100
+            ProjectionChecks.criteria(namespace, definition.key())
         );
     }
 
@@ -328,12 +329,12 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
                 BaseAdvancement node = tree.nodes().get(entry.getKey());
                 if (node == null || !"EnthusiaKOTH".equals(owner.getName())) continue;
                 boolean previouslyGranted = node.isGranted(player);
-                projectNode(tree, player, entry.getKey(), entry.getValue());
+                projectNode(tree, namespace, player, entry.getKey(), entry.getValue());
                 // A failed or deferred UAA write cannot arm a later celebration.
                 boolean delivered = entry.getValue() != 1000 || node.isGranted(player);
                 crown.observe(player, entry.getValue(), previouslyGranted || !delivered, Bukkit.getCurrentTick());
             } else {
-                projectNode(tree, player, entry.getKey(), entry.getValue());
+                projectNode(tree, namespace, player, entry.getKey(), entry.getValue());
             }
         }
     }
@@ -345,13 +346,14 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
 
     private static void projectNode(
         Tree tree,
+        String namespace,
         Player player,
         String key,
         int value
     ) {
         BaseAdvancement node = tree.nodes().get(key);
         if (node == null || value < 0 || value > 1000) return;
-        int clientValue = clientProgress(value);
+        int clientValue = ProjectionChecks.clientProgress(namespace, key, value);
         if (node.getProgression(player) != clientValue) {
             node.setProgression(player, clientValue, false);
         }
