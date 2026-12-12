@@ -13,16 +13,6 @@ final class PilotDisplays {
 
     private PilotDisplays() {}
 
-    static AdvancementDisplay rootDisplay(String namespace, ItemStack icon) {
-        if (!"ekoth".equals(namespace)) return rootDisplay(icon);
-        return new AdvancementDisplay(icon, "King of the Hill", AdvancementFrameType.TASK,
-            false, false, 0, 0, List.of(
-                "Track your KOTH rewards and honors.",
-                "View the event with /koth.",
-                "Check earned rewards in /koth claims."
-            ));
-    }
-
     static AdvancementDisplay rootDisplay(ItemStack icon) {
         return new AdvancementDisplay(
             icon,

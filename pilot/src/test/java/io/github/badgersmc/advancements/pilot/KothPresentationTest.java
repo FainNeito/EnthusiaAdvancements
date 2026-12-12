@@ -16,15 +16,14 @@ import java.util.UUID;
 class KothPresentationTest {
     @BeforeAll static void initialize() { UaaDisplayFixture.initialize(); }
 
-    @Test void onlyTheOwnedKothTabHasItsOwnHeadingAndTheCrownUsesTheWatchToast() {
+    @Test void whiteBannerKeepsItsOriginalHeadingAndCrownUsesTheWatchToast() {
         try (var ignored = mockConstruction(ItemStack.class, (i,c) -> when(i.clone()).thenReturn(i))) {
-            var icon = new ItemStack(Material.GOLDEN_HELMET);
-            var tab = PilotDisplays.rootDisplay("ekoth", icon);
-            assertEquals("King of the Hill", tab.getTitle());
+            var icon = new ItemStack(Material.WHITE_BANNER);
+            var tab = PilotDisplays.rootDisplay(icon);
+            assertEquals("Enthusia", tab.getTitle());
+            assertSame(icon, tab.getIcon());
             assertFalse(tab.doesShowToast());
             assertFalse(tab.doesAnnounceToChat());
-            assertEquals("Enthusia", PilotDisplays.rootDisplay("guilds", icon).getTitle());
-            assertEquals("Enthusia", PilotDisplays.rootDisplay("koth", icon).getTitle());
         }
         var challenge = AdvancementFrameType.CHALLENGE;
         assertEquals(AdvancementFrameType.TASK, LastWatchToastPolicy.toastFrame("ekoth", "sovereign_crown", challenge));

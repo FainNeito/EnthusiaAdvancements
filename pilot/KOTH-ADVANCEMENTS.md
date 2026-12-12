@@ -3,9 +3,28 @@
 This is a presentation change to the **pilot** renderer. It does not replace the
 provider, open a quest, issue an item, grant a cosmetic, or authorize a release.
 
-* Only the `ekoth` root is titled **King of the Hill**. It links the player to the
-  existing `/koth` menu and `/koth claims`. All other roots retain their previous
-  title, copy and owner checks. Existing pilot.7 method signatures are unchanged.
+* Extend the **existing white-banner Enthusia tab** only. Its owner, LumaGuilds,
+  supplies `lumaguilds_mastery:root`, the banner or installed item model, the
+  Guild Mastery shield (`guilds_root`), and every original branch. No layout
+  change to the orange-logo `enthusia` tab, vanilla, or seasonal tabs.
+* The additive `registerKothBranch` API projects only the EnthusiaKOTH owner's
+  logical `ekoth` keys. UAA requires parent and child to share a physical
+  namespace, so only the newly projected cards use
+  `lumaguilds_mastery:koth/<key>`. The website, KOTH records and calls keep
+  the original logical identities; evidence comes from the game provider,
+  never from copying a legacy projection. No preexisting key or grant changes.
+* The existing layout ends at y=32.5 in the 3.0.43 catalogue. The host's
+  actual last row plus 1.5 sets the new section's first row; each child of
+  the main spine extends from x=2. The rows are server firsts, First Ascent,
+  Contender and Warzone Veteran. Each tier's three associated effects remain
+  on its own row. There is no extra section-marker grant or surrogate root.
+* LumaGuilds controls its own progress exclusively. KOTH may show the tree
+  to a solo player, but never grants either the root or a Guilds card.
+  Separate owner maps block cross-writes, including prefixed keys.
+  Removing KOTH restores the original tab, removing the host detaches both,
+  and the next successful bind reattaches without making another tab. A
+  missing or incompatible renderer/host means no KOTH overlay, not a fallback.
+  ProjectionService retains the pilot.7 constructors and methods.
 * The new `ekoth:honors/` and `ekoth:cosmetics/` branches use **one**
   criterion each. A full 1000 is required: an incomplete value does not
   fill the card. Existing challenge IDs, archived tiers and other namespaces
@@ -41,8 +60,11 @@ provider, open a quest, issue an item, grant a cosmetic, or authorize a release.
    ZIP. Keep the `enthusia_last_watch` namespace when archiving holiday assets;
    retest after every repackage. Missing or different assets block activation.
 3. On an isolated server only, open the native advancement screen as an ordinary
-   player and check that inactive rewards and the Crown are absent and other
-   tabs are unchanged. A separate direct audition of the sound asset is not
+   player, check the white-banner root and old nodes before and after binding,
+   then scroll below The First Month to verify the KOTH firsts and collections.
+   Check a guild member and a solo observer across rejoin and restart. Confirm
+   absent Crown and disabled rewards, no new root, and all other tabs unchanged.
+   A separate direct audition of the sound asset is not
    an issued-Crown test. Do not invent a completion to satisfy this check.
 4. Only after a separately authorized, durable issuance path exists, verify
    exactly one recipient-only sound for a legitimate live award, none for a

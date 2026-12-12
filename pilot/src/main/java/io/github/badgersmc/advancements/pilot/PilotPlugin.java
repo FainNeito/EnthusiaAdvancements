@@ -7,7 +7,6 @@ import com.fren_gor.ultimateAdvancementAPI.advancement.BaseAdvancement;
 import com.fren_gor.ultimateAdvancementAPI.advancement.RootAdvancement;
 import com.fren_gor.ultimateAdvancementAPI.advancement.display.AdvancementDisplay;
 import com.fren_gor.ultimateAdvancementAPI.util.AdvancementUtils;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -138,83 +137,135 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         }
     }
 
+    private record Branch(Plugin owner, Registration source, List<Node> placed) {}
+
     @Override
-    public void registerTree(
-        Plugin owner,
-        String namespace,
-        ItemStack icon,
-        List<Node> definitions
-    ) {
+    public boolean registerKothBranch(Plugin owner, List<Node> definitions) {
+        mainThread();
+        if (owner == null || !"EnthusiaKOTH".equals(owner.getName()))
+            throw new IllegalArgumentException("KOTH cards require the EnthusiaKOTH owner");
+        Tree prior = trees.get(GuildKothLayout.BRANCH);
+        assertTreeOwner(prior, owner);
+        Tree host = trees.get(GuildKothLayout.HOST);
+        if (host == null || !"LumaGuilds".equals(host.owner().getName())) return false;
+        if (definitions == null || definitions.isEmpty()) throw new IllegalArgumentException("Missing KOTH cards");
+        if (prior != null && prior.tab() == host.tab() && prior.registration().definitions().equals(definitions)) {
+            return true;
+        }
+        if (!GuildKothLayout.accepts(host.registration().definitions())) return false;
+        Registration logical = Registration.validated(GuildKothLayout.BRANCH, host.registration().icon(), definitions);
+        Branch branch = branch(owner, logical, host.registration());
+        replaceTree(host.owner(), GuildKothLayout.HOST, host, host.registration(), branch);
+        return true;
+    }
+
+    private static Branch branch(Plugin owner, Registration source, Registration host) {
+        return new Branch(owner, source, GuildKothLayout.place(host.definitions(), source.definitions()));
+    }
+
+    @Override
+    public void registerTree(Plugin owner, String namespace, ItemStack icon, List<Node> definitions) {
         mainThread();
         Objects.requireNonNull(owner, "Missing owner");
+        // Older KOTH providers still call the original entry point. Never make an ekoth tab.
+        if (GuildKothLayout.BRANCH.equals(namespace)) {
+            if (!registerKothBranch(owner, definitions))
+                throw new IllegalStateException("Waiting for the Guild Mastery tab");
+            return;
+        }
         Tree existing = trees.get(namespace);
         assertTreeOwner(existing, owner);
-        Registration registration = Registration.validated(
-            namespace,
-            icon,
-            definitions
-        );
-        replaceTree(owner, namespace, existing, registration);
+        Registration registration = Registration.validated(namespace, icon, definitions);
+        Tree prior = GuildKothLayout.HOST.equals(namespace) ? trees.get(GuildKothLayout.BRANCH) : null;
+        Branch keep = null;
+        if (prior != null && GuildKothLayout.accepts(registration.definitions())) {
+            keep = branch(prior.owner(), prior.registration(), registration);
+        }
+        replaceTree(owner, namespace, existing, registration, keep);
     }
 
     private void replaceTree(
         Plugin owner,
         String namespace,
         Tree existing,
-        Registration registration
+        Registration registration,
+        Branch branch
     ) {
-        replaceExistingTree(owner, namespace, existing);
+        boolean mastery = GuildKothLayout.HOST.equals(namespace);
+        Tree oldBranch = mastery ? trees.get(GuildKothLayout.BRANCH) : null;
+        List<Player> viewers = mastery && existing != null ? List.copyOf(existing.tab().getPlayers()) : List.of();
+        if (existing != null) api.unregisterAdvancementTab(namespace);
+        // Keep LinkedHashMap slots stable. A disposed UAA tab must never serve another call.
+        if (oldBranch != null) crown.clear();
         try {
-            trees.put(
-                namespace,
-                createRegisteredTree(owner, namespace, registration)
-            );
-        } catch (RuntimeException ex) {
-            restorePreviousTree(namespace, existing, ex);
-            throw ex;
+            install(owner, namespace, registration, branch);
+        } catch (RuntimeException failure) {
+            trees.remove(namespace);
+            if (mastery) trees.remove(GuildKothLayout.BRANCH);
+            if (existing != null) {
+                try {
+                    Branch restore = oldBranch == null ? null :
+                        branch(oldBranch.owner(), oldBranch.registration(), existing.registration());
+                    install(existing.owner(), namespace, existing.registration(), restore);
+                } catch (RuntimeException recovery) {
+                    if (recovery != failure) failure.addSuppressed(recovery);
+                }
+            }
+            throw failure;
+        } finally {
+            if (!viewers.isEmpty()) restoreViewers(trees.get(namespace), viewers);
         }
     }
 
-    private Tree createRegisteredTree(
-        Plugin owner,
-        String namespace,
-        Registration registration
-    ) {
+    private void restoreViewers(Tree replacement, List<Player> viewers) {
+        if (replacement == null) return;
+        for (Player player : viewers) {
+            try {
+                // Showing the layout does not mean the player earned any Guilds progress.
+                if (ready(player)) replacement.tab().showTab(player);
+            } catch (RuntimeException unavailable) {
+                getLogger().warning("Guild Mastery viewer will resync on the next provider update");
+            }
+        }
+    }
+
+    private void install(Plugin owner, String namespace, Registration registration, Branch branch) {
         AdvancementTab tab = api.createAdvancementTab(namespace);
         try {
-            return registerDefinitions(owner, namespace, registration, tab);
+            var root = rootAdvancement(tab, registration.icon());
+            Map<String, BaseAdvancement> nodes = new LinkedHashMap<>();
+            for (Node definition : registration.definitions()) {
+                nodes.put(definition.key(), createNode(namespace, definition, root, nodes));
+            }
+            Map<String, BaseAdvancement> cards = new LinkedHashMap<>();
+            if (branch != null) {
+                for (Node node : branch.placed()) {
+                    String key = node.key().substring(GuildKothLayout.PREFIX.length());
+                    var parent = node.parentKey().startsWith(GuildKothLayout.PREFIX)
+                        ? cards.get(node.parentKey().substring(GuildKothLayout.PREFIX.length()))
+                        : nodes.get(node.parentKey());
+                    cards.put(key, new BaseAdvancement(node.key(), nodeDisplay(node), parent,
+                        ProjectionChecks.criteria(GuildKothLayout.BRANCH, key)));
+                }
+            }
+            var all = new java.util.LinkedHashSet<>(nodes.values());
+            all.addAll(cards.values());
+            tab.registerAdvancements(root, all);
+            trees.put(namespace, new Tree(owner, tab, root, nodes, registration));
+            if (branch != null) {
+                // Two disjoint maps and owners, one physical tab. The website also sees the
+                // original logical IDs, not a second copy of either provider's rewards.
+                trees.put(GuildKothLayout.BRANCH, new Tree(branch.owner(), tab, root, cards, branch.source()));
+            } else if (GuildKothLayout.HOST.equals(namespace)) {
+                trees.remove(GuildKothLayout.BRANCH);
+            }
         } catch (RuntimeException failure) {
             try {
                 api.unregisterAdvancementTab(namespace);
-            } catch (RuntimeException cleanupFailure) {
-                if (cleanupFailure != failure) failure.addSuppressed(
-                    cleanupFailure
-                );
+            } catch (RuntimeException cleanup) {
+                if (cleanup != failure) failure.addSuppressed(cleanup);
             }
             throw failure;
-        }
-    }
-
-    private void restorePreviousTree(
-        String namespace,
-        Tree existing,
-        RuntimeException failure
-    ) {
-        if (existing == null) return;
-        try {
-            // Unregistered UAA tabs are disposed; reconstruct, never reuse the old tab.
-            trees.put(
-                namespace,
-                createRegisteredTree(
-                    existing.owner(),
-                    namespace,
-                    existing.registration()
-                )
-            );
-        } catch (RuntimeException recoveryFailure) {
-            if (recoveryFailure != failure) failure.addSuppressed(
-                recoveryFailure
-            );
         }
     }
 
@@ -224,41 +275,9 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         }
     }
 
-    private void replaceExistingTree(
-        Plugin owner,
-        String namespace,
-        Tree existing
-    ) {
-        if (existing != null) removeTree(owner, namespace);
-    }
-
-    private static Tree registerDefinitions(
-        Plugin owner,
-        String namespace,
-        Registration registration,
-        AdvancementTab tab
-    ) {
-        RootAdvancement root = rootAdvancement(tab, namespace, registration.icon());
-        Map<String, BaseAdvancement> nodes = new LinkedHashMap<>();
-        for (Node definition : registration.definitions()) {
-            nodes.put(definition.key(), createNode(namespace, definition, root, nodes));
-        }
-        tab.registerAdvancements(root, new HashSet<>(nodes.values()));
-        return new Tree(owner, tab, root, nodes, registration);
-    }
-
-    private static RootAdvancement rootAdvancement(
-        AdvancementTab tab,
-        String namespace,
-        ItemStack icon
-    ) {
+    private static RootAdvancement rootAdvancement(AdvancementTab tab, ItemStack icon) {
         // Progress sync never emits toasts or chat; live celebration is explicit.
-        return new RootAdvancement(
-            tab,
-            "root",
-            PilotDisplays.rootDisplay(namespace, icon),
-            "minecraft:textures/block/stone.png"
-        );
+        return new RootAdvancement(tab, "root", PilotDisplays.rootDisplay(icon), "minecraft:textures/block/stone.png");
     }
 
     static AdvancementDisplay rootDisplay(ItemStack icon) {
@@ -291,10 +310,16 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
     public void removeTree(Plugin owner, String namespace) {
         mainThread();
         Tree tree = trees.get(namespace);
-        if (tree != null && tree.owner() == owner) {
-            api.unregisterAdvancementTab(namespace);
-            trees.remove(namespace);
-            if ("ekoth".equals(namespace)) crown.clear();
+        if (tree == null || tree.owner() != owner) return;
+        if (GuildKothLayout.BRANCH.equals(namespace)) {
+            Tree host = Objects.requireNonNull(trees.get(GuildKothLayout.HOST));
+            replaceTree(host.owner(), GuildKothLayout.HOST, host, host.registration(), null);
+            return;
+        }
+        api.unregisterAdvancementTab(namespace);
+        trees.remove(namespace);
+        if (GuildKothLayout.HOST.equals(namespace) && trees.remove(GuildKothLayout.BRANCH) != null) {
+            crown.clear();
         }
     }
 
@@ -323,7 +348,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
             progress
         );
         if (!ready(player)) return;
-        showTree(tree, player);
+        showTree(tree, player, !GuildKothLayout.BRANCH.equals(namespace));
         for (var entry : checked.entrySet()) {
             if (CrownCelebration.matches(namespace, entry.getKey())) {
                 BaseAdvancement node = tree.nodes().get(entry.getKey());
@@ -339,8 +364,9 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         }
     }
 
-    private static void showTree(Tree tree, Player player) {
-        if (!tree.root().isGranted(player)) tree.root().grant(player, false);
+    private static void showTree(Tree tree, Player player, boolean ownsRoot) {
+        // Solo participation may reveal the tab, but only LumaGuilds grants its own root.
+        if (ownsRoot && !tree.root().isGranted(player)) tree.root().grant(player, false);
         if (!tree.tab().isShownTo(player)) tree.tab().showTab(player);
     }
 
