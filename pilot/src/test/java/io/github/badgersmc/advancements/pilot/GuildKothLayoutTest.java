@@ -59,6 +59,35 @@ class GuildKothLayoutTest extends RegistrationTestSupport {
     // The mocked ItemStacks don't provide ItemMeta; the metadata test uses a mocked icon.
     private static List<Node> plain() { return KOTH.subList(0, 2); }
 
+    @Test void threeMilestonesAndThreeFirstsShareTheBannerWithoutNineCosmeticChildren() {
+        var host = new java.util.ArrayList<>(HOST);
+        for (int n = 0; n < 57; n++) {
+            host.add(new Node("fixture_" + n, "guilds_root", "Existing " + n,
+                List.of("Previous goal"), Material.PAPER, "GOAL", 3 + n % 4, 1.5f * (n / 4)));
+        }
+        var before = List.copyOf(host);
+        var cards = List.of(
+            new Node("honors/first_standard", null, "First Standard", List.of("Guild"), Material.RED_BANNER, "CHALLENGE", 1, 0),
+            new Node("honors/first_victor", null, "First Victor", List.of("Solo"), Material.GOLDEN_SWORD, "CHALLENGE", 2, 0),
+            new Node("honors/blitz_pioneer", null, "Blitz Pioneer", List.of("Series"), Material.CLOCK, "CHALLENGE", 3, 0),
+            new Node("first_ascent", null, "First Ascent", List.of("Rimefall"), Material.IRON_HELMET, "GOAL", 1, 1.5f),
+            new Node("contender", null, "Contender", List.of("Ember Sigil"), Material.GOLDEN_HELMET, "GOAL", 2, 1.5f),
+            new Node("veteran", null, "Warzone Veteran", List.of("Black Banner"), Material.NETHERITE_HELMET, "CHALLENGE", 3, 1.5f));
+        try (var displays = mockStatic(PilotDisplays.class)) {
+            var placed = GuildKothLayout.place(host, cards);
+            assertEquals(before, host);
+            assertEquals(67, 1 + host.size() + placed.size());
+            for (int i = 0; i < cards.size(); i++) {
+                Node node = placed.get(i);
+                assertEquals("guilds_root", node.parentKey());
+                assertEquals("koth/" + cards.get(i).key(), node.key());
+                assertEquals(cards.get(i).description(), node.description());
+                assertEquals(2f + i % 3, node.x());
+                assertEquals(i < 3 ? 34f : 35.5f, node.y());
+            }
+        }
+    }
+
     @Test void displayTranslationKeepsOriginalKeysModelsAndRelativeParents() {
         try (var displays = mockStatic(PilotDisplays.class)) {
             var result = GuildKothLayout.place(HOST, KOTH);

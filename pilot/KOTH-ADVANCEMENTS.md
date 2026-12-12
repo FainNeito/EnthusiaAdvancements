@@ -15,9 +15,12 @@ provider, open a quest, issue an item, grant a cosmetic, or authorize a release.
   never from copying a legacy projection. No preexisting key or grant changes.
 * The existing layout ends at y=32.5 in the 3.0.43 catalogue. The host's
   actual last row plus 1.5 sets the new section's first row; each child of
-  the main spine extends from x=2. The rows are server firsts, First Ascent,
-  Contender and Warzone Veteran. Each tier's three associated effects remain
-  on its own row. There is no extra section-marker grant or surrogate root.
+  the main spine extends from x=2. The first row is the independently gated
+  server firsts. The next row contains just First Ascent, Contender and Warzone
+  Veteran. One card per tier names the qualifying goals, the title and its
+  three effects. Each connects directly to the spine, with no redundant child
+  challenges, gateway grant or surrogate root. The first row collapses when
+  no honors are visible. With all six active this is the original 61 plus 6.
 * LumaGuilds controls its own progress exclusively. KOTH may show the tree
   to a solo player, but never grants either the root or a Guilds card.
   Separate owner maps block cross-writes, including prefixed keys.
@@ -25,9 +28,10 @@ provider, open a quest, issue an item, grant a cosmetic, or authorize a release.
   and the next successful bind reattaches without making another tab. A
   missing or incompatible renderer/host means no KOTH overlay, not a fallback.
   ProjectionService retains the pilot.7 constructors and methods.
-* The new `ekoth:honors/` and `ekoth:cosmetics/` branches use **one**
-  criterion each. A full 1000 is required: an incomplete value does not
-  fill the card. Existing challenge IDs, archived tiers and other namespaces
+* The `ekoth:honors/` firsts use **one** criterion each; the renderer retains
+  that behavior for previous `ekoth:cosmetics/` clients. The compact producer
+  sends no such cosmetic child nodes. A full 1000 is required: an incomplete
+  value does not fill the card. Milestones, archived tiers and other namespaces
   keep the 100-criterion scale. No data conversion or reset is required.
 * EnthusiaKOTH remains the authority. The ordinary projection stays silent on
   join, restart, reconciliation and per-player progress updates. Shared UAA teams
