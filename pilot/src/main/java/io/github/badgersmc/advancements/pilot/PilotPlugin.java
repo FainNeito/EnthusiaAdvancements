@@ -27,6 +27,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
     private UltimateAdvancementAPI api;
     private final Map<String, Tree> trees = new LinkedHashMap<>();
     private DiscordAdvancementAnnouncer discord;
+    private final CrownCelebration crown = new CrownCelebration();
 
     private record Tree(
         Plugin owner,
@@ -82,6 +83,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         getServer().getServicesManager().unregisterAll(this);
         if (api != null) api.unregisterPluginAdvancementTabs();
         trees.clear();
+        crown.clear();
         discord = null;
     }
 
@@ -180,7 +182,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
     ) {
         AdvancementTab tab = api.createAdvancementTab(namespace);
         try {
-            return registerDefinitions(owner, registration, tab);
+            return registerDefinitions(owner, namespace, registration, tab);
         } catch (RuntimeException failure) {
             try {
                 api.unregisterAdvancementTab(namespace);
@@ -232,10 +234,11 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
 
     private static Tree registerDefinitions(
         Plugin owner,
+        String namespace,
         Registration registration,
         AdvancementTab tab
     ) {
-        RootAdvancement root = rootAdvancement(tab, registration.icon());
+        RootAdvancement root = rootAdvancement(tab, namespace, registration.icon());
         Map<String, BaseAdvancement> nodes = new LinkedHashMap<>();
         for (Node definition : registration.definitions()) {
             nodes.put(definition.key(), createNode(definition, root, nodes));
@@ -246,13 +249,14 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
 
     private static RootAdvancement rootAdvancement(
         AdvancementTab tab,
+        String namespace,
         ItemStack icon
     ) {
         // Progress sync never emits toasts or chat; live celebration is explicit.
         return new RootAdvancement(
             tab,
             "root",
-            rootDisplay(icon),
+            PilotDisplays.rootDisplay(namespace, icon),
             "minecraft:textures/block/stone.png"
         );
     }
@@ -289,6 +293,7 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         if (tree != null && tree.owner() == owner) {
             api.unregisterAdvancementTab(namespace);
             trees.remove(namespace);
+            if ("ekoth".equals(namespace)) crown.clear();
         }
     }
 
@@ -319,7 +324,17 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         if (!ready(player)) return;
         showTree(tree, player);
         for (var entry : checked.entrySet()) {
-            projectNode(tree, player, entry.getKey(), entry.getValue());
+            if (CrownCelebration.matches(namespace, entry.getKey())) {
+                BaseAdvancement node = tree.nodes().get(entry.getKey());
+                if (node == null || !"EnthusiaKOTH".equals(owner.getName())) continue;
+                boolean previouslyGranted = node.isGranted(player);
+                projectNode(tree, player, entry.getKey(), entry.getValue());
+                // A failed or deferred UAA write cannot arm a later celebration.
+                boolean delivered = entry.getValue() != 1000 || node.isGranted(player);
+                crown.observe(player, entry.getValue(), previouslyGranted || !delivered, Bukkit.getCurrentTick());
+            } else {
+                projectNode(tree, player, entry.getKey(), entry.getValue());
+            }
         }
     }
 
@@ -386,8 +401,12 @@ public final class PilotPlugin extends JavaPlugin implements ProjectionService {
         if (tree == null || !ready(player)) return;
         BaseAdvancement node = tree.nodes().get(key);
         if (node == null || !node.isGranted(player)) return;
+        boolean special = CrownCelebration.matches(namespace, key);
+        if (special && (!"EnthusiaKOTH".equals(owner.getName()) ||
+            !crown.consume(player, Bukkit.getCurrentTick()))) return;
         var toastFrame = LastWatchToastPolicy.toastFrame(namespace, key, node.getDisplay().getFrame());
         LastWatchToastPolicy.show(node, player, AdvancementUtils::displayToast, toastFrame);
+        if (special) CrownCelebration.play(player, CrownCelebration.bedrock(player));
         if (!announce) return;
         if (
             Boolean.FALSE.equals(

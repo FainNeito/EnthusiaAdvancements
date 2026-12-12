@@ -14,7 +14,7 @@ record Registration(ItemStack icon, List<Node> definitions) {
         validateInputs(namespace, icon, definitions);
         Registration registration = new Registration(icon.clone(), List.copyOf(definitions));
         ProjectionChecks.validateDefinitions(registration.definitions());
-        validateDisplays(registration);
+        validateDisplays(namespace, registration);
         return registration;
     }
 
@@ -37,9 +37,9 @@ record Registration(ItemStack icon, List<Node> definitions) {
         }
     }
 
-    private static void validateDisplays(Registration registration) {
+    private static void validateDisplays(String namespace, Registration registration) {
         // Build displays before removing the old tab: UAA validates coordinates and icons here.
-        PilotDisplays.rootDisplay(registration.icon());
+        PilotDisplays.rootDisplay(namespace, registration.icon());
         for (Node definition : registration.definitions())
             PilotDisplays.nodeDisplay(definition);
     }
