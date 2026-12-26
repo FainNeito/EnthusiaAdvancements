@@ -17,3 +17,7 @@ dependencies:
     LumaGuilds:
       load: BEFORE
       required: false
+    EnthusiaMarket:
+      load: BEFORE
+      required: false
+      join-classpath: true
